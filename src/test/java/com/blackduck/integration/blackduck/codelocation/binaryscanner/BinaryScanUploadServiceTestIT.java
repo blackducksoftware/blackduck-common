@@ -85,7 +85,9 @@ public class BinaryScanUploadServiceTestIT {
             assertEquals(Result.SUCCESS, uploadOutput.getResult());
         }
 
-        VerifyNotifications.verify(binaryScanData.userView, blackDuckServices.blackDuckRegistrationService, blackDuckServices.notificationService, binaryScanData.userStartDate, binaryScanData.systemStartDate);
+        Optional<ProjectVersionWrapper> projectVersionWrapper = blackDuckServices.projectService.getProjectVersion(binaryScanData.binaryScan.getProjectName(), binaryScanData.binaryScan.getProjectVersion());
+        assertTrue(projectVersionWrapper.isPresent());
+        VerifyNotifications.verify(binaryScanData.userView, blackDuckServices.blackDuckRegistrationService, blackDuckServices.notificationService, binaryScanData.userStartDate, binaryScanData.systemStartDate, projectVersionWrapper.get().getProjectVersionView().getHref());
     }
 
     private BinaryScan createTestBinaryScan() {
@@ -104,8 +106,9 @@ public class BinaryScanUploadServiceTestIT {
 
     private BinaryScanData createBinaryScanData(BlackDuckServices blackDuckServices, BinaryScan binaryScan) throws IntegrationException {
         UserView currentUser = blackDuckServices.userService.findCurrentUser();
-        Date userStartDate = new Date(System.currentTimeMillis());
+        // Both dates must come from the server's clock; the build machine's clock can be skewed relative to the Black Duck server.
         Date systemStartDate = blackDuckServices.notificationService.getLatestNotificationDate();
+        Date userStartDate = systemStartDate;
 
         return new BinaryScanData(currentUser, userStartDate, systemStartDate, binaryScan);
     }

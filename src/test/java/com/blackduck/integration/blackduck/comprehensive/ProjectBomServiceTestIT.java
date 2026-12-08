@@ -36,6 +36,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @Tag("integration")
 @ExtendWith(TimingExtension.class)
 public class ProjectBomServiceTestIT {
+    private static final long POLICY_EVALUATION_TIMEOUT_MS = 5 * 60 * 1000L;
+    private static final long POLICY_EVALUATION_POLL_INTERVAL_MS = 5 * 1000L;
+
     private final IntHttpClientTestHelper intHttpClientTestHelper = new IntHttpClientTestHelper();
     private final ExternalIdFactory externalIdFactory = new ExternalIdFactory();
 
@@ -171,18 +174,34 @@ public class ProjectBomServiceTestIT {
         }
         policyRuleService.createPolicyRule(policyRule);
 
-        Thread.sleep(60000); // need this to give Black Duck enough time to check the project version against the policy rule
+        // Black Duck evaluates the project version against the new policy rule asynchronously, and how long that takes depends on server load.
+        // Poll until the violation shows up instead of sleeping for a fixed time.
+        Optional<List<ProjectVersionPolicyRulesView>> activePolicies = Optional.empty();
+        long deadline = System.currentTimeMillis() + POLICY_EVALUATION_TIMEOUT_MS;
+        while (true) {
+            activePolicies = projectBomService.getActivePoliciesForVersion(projectVersionView);
+            if (activePolicies.isPresent() && isViolatingPolicy(activePolicies.get(), testPolicyName)) {
+                break;
+            }
+            if (System.currentTimeMillis() >= deadline) {
+                break; // fall through to the assertions below, which report what was (not) found
+            }
+            Thread.sleep(POLICY_EVALUATION_POLL_INTERVAL_MS);
+        }
 
         // query projectBomService to see if project version has violated rule
-        Optional<List<ProjectVersionPolicyRulesView>> activePolicies = projectBomService.getActivePoliciesForVersion(projectVersionView);
         Assertions.assertTrue(activePolicies.isPresent());
 
         Assertions.assertFalse(activePolicies.get().isEmpty());
 
-        Assertions.assertTrue(activePolicies.get().stream()
+        Assertions.assertTrue(isViolatingPolicy(activePolicies.get(), testPolicyName));
+    }
+
+    private boolean isViolatingPolicy(List<ProjectVersionPolicyRulesView> activePolicies, String policyName) {
+        return activePolicies.stream()
             .filter(rule -> ProjectVersionComponentPolicyStatusType.IN_VIOLATION.equals(rule.getStatus()))
             .map(ProjectVersionPolicyRulesView::getName)
-            .anyMatch(name -> name.equals(testPolicyName)));
+            .anyMatch(name -> name.equals(policyName));
     }
 
     private PolicyRuleView createTestPolicyRuleForProjectWithComponentVersion(ProjectView projectView, ComponentVersionView componentVersion, String policyRuleName)

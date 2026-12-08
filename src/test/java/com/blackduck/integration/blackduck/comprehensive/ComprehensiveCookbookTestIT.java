@@ -38,6 +38,7 @@ import com.blackduck.integration.blackduck.service.request.BlackDuckMultipleRequ
 import com.blackduck.integration.exception.IntegrationException;
 import com.blackduck.integration.log.IntLogger;
 import com.blackduck.integration.log.SilentIntLogger;
+import com.blackduck.integration.rest.HttpUrl;
 import com.blackduck.integration.util.NameVersion;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -180,7 +181,8 @@ public class ComprehensiveCookbookTestIT {
             assertEquals(Result.SUCCESS, uploadOutput.getResult());
         }
 
-        VerifyNotifications.verify(currentUser, blackDuckServices.blackDuckRegistrationService, blackDuckServices.notificationService, userStartDate, systemStartDate);
+        HttpUrl projectVersionUrl = getProjectVersionUrl(blackDuckServices, checkPolicyData);
+        VerifyNotifications.verify(currentUser, blackDuckServices.blackDuckRegistrationService, blackDuckServices.notificationService, userStartDate, systemStartDate, projectVersionUrl);
 
         completePolicyCheck(blackDuckServices, checkPolicyData);
     }
@@ -237,7 +239,8 @@ public class ComprehensiveCookbookTestIT {
             assertNotNull(scanCommandOutput.getDryRunFile());
         }
 
-        VerifyNotifications.verify(currentUser, blackDuckServices.blackDuckRegistrationService, blackDuckServices.notificationService, userStartDate, systemStartDate);
+        HttpUrl projectVersionUrl = getProjectVersionUrl(blackDuckServices, checkPolicyData);
+        VerifyNotifications.verify(currentUser, blackDuckServices.blackDuckRegistrationService, blackDuckServices.notificationService, userStartDate, systemStartDate, projectVersionUrl);
 
         completePolicyCheck(blackDuckServices, checkPolicyData);
     }
@@ -299,6 +302,12 @@ public class ComprehensiveCookbookTestIT {
         // make sure there is a policy that will be in violation
         ExternalId externalId = new ExternalIdFactory().createMavenExternalId(checkPolicyData.groupId, checkPolicyData.artifact, checkPolicyData.componentVersion);
         blackDuckServices.policyRuleService.createPolicyRuleForExternalId(blackDuckServices.componentService, externalId, checkPolicyData.policyRuleName);
+    }
+
+    private HttpUrl getProjectVersionUrl(BlackDuckServices blackDuckServices, CheckPolicyData checkPolicyData) throws IntegrationException {
+        Optional<ProjectVersionWrapper> projectVersionWrapper = blackDuckServices.projectService.getProjectVersion(checkPolicyData.projectName, checkPolicyData.projectVersionName);
+        assertTrue(projectVersionWrapper.isPresent());
+        return projectVersionWrapper.get().getProjectVersionView().getHref();
     }
 
     private void completePolicyCheck(BlackDuckServices blackDuckServices, CheckPolicyData checkPolicyData) throws IntegrationException {
