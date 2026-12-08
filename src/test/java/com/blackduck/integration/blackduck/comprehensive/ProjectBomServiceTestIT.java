@@ -176,16 +176,22 @@ public class ProjectBomServiceTestIT {
 
         // Black Duck evaluates the project version against the new policy rule asynchronously, and how long that takes depends on server load.
         // Poll until the violation shows up instead of sleeping for a fixed time.
+        // Declared outside the loop so the last result is available to the assertions after it.
         Optional<List<ProjectVersionPolicyRulesView>> activePolicies = Optional.empty();
         long deadline = System.currentTimeMillis() + POLICY_EVALUATION_TIMEOUT_MS;
         while (true) {
+            // Ask the server for the project version's active policy rules.
             activePolicies = projectBomService.getActivePoliciesForVersion(projectVersionView);
+            // Done: our test policy is listed and marked IN_VIOLATION.
             if (activePolicies.isPresent() && isViolatingPolicy(activePolicies.get(), testPolicyName)) {
                 break;
             }
+            // Out of time: stop waiting. We don't throw here; the assertions below fail with a clear message
+            // about what was missing (no response, empty list, or policy not in violation).
             if (System.currentTimeMillis() >= deadline) {
-                break; // fall through to the assertions below, which report what was (not) found
+                break;
             }
+            // Not ready yet: wait a bit, then ask again.
             Thread.sleep(POLICY_EVALUATION_POLL_INTERVAL_MS);
         }
 
