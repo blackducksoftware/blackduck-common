@@ -164,7 +164,9 @@ public class ComprehensiveCookbookTestIT {
         setupPolicyCheck(blackDuckServices, checkPolicyData);
 
         UserView currentUser = blackDuckServices.userService.findCurrentUser();
-        // Both dates must use the same server-side clock. Using System.currentTimeMillis() for userStartDate
+        // Both dates must be the same value, taken from the server's newest notification (the server's clock). If the server has no notifications at all,
+        // getLatestNotificationDate() falls back to local time, but the dates are still equal and VerifyNotifications filters by project version.
+        // Using System.currentTimeMillis() for userStartDate
         // causes clock skew: if the build machine lags the BD server, the preceding test's BOM computed
         // notification (timing worsened by the bdio library update in 8152fdab) bleeds into this test's
         // user notification query window.
@@ -203,7 +205,9 @@ public class ComprehensiveCookbookTestIT {
         setupPolicyCheck(blackDuckServices, checkPolicyData);
 
         UserView currentUser = blackDuckServices.userService.findCurrentUser();
-        // Both dates must use the same server-side clock. Using System.currentTimeMillis() for userStartDate
+        // Both dates must be the same value, taken from the server's newest notification (the server's clock). If the server has no notifications at all,
+        // getLatestNotificationDate() falls back to local time, but the dates are still equal and VerifyNotifications filters by project version.
+        // Using System.currentTimeMillis() for userStartDate
         // causes clock skew: if the build machine lags the BD server, the preceding test's BOM computed
         // notification (timing worsened by the bdio library update in 8152fdab) bleeds into this test's
         // user notification query window.
