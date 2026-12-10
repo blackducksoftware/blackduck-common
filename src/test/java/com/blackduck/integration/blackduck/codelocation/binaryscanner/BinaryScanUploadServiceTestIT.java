@@ -85,7 +85,9 @@ public class BinaryScanUploadServiceTestIT {
             assertEquals(Result.SUCCESS, uploadOutput.getResult());
         }
 
-        VerifyNotifications.verify(binaryScanData.userView, blackDuckServices.blackDuckRegistrationService, blackDuckServices.notificationService, binaryScanData.userStartDate, binaryScanData.systemStartDate);
+        Optional<ProjectVersionWrapper> projectVersionWrapper = blackDuckServices.projectService.getProjectVersion(binaryScanData.binaryScan.getProjectName(), binaryScanData.binaryScan.getProjectVersion());
+        assertTrue(projectVersionWrapper.isPresent());
+        VerifyNotifications.verify(binaryScanData.userView, blackDuckServices.blackDuckRegistrationService, blackDuckServices.notificationService, binaryScanData.userStartDate, binaryScanData.systemStartDate, projectVersionWrapper.get().getProjectVersionView().getHref());
     }
 
     private BinaryScan createTestBinaryScan() {
@@ -104,8 +106,11 @@ public class BinaryScanUploadServiceTestIT {
 
     private BinaryScanData createBinaryScanData(BlackDuckServices blackDuckServices, BinaryScan binaryScan) throws IntegrationException {
         UserView currentUser = blackDuckServices.userService.findCurrentUser();
-        Date userStartDate = new Date(System.currentTimeMillis());
+        // Both dates are the same value, taken from the newest notification on the Black Duck server (i.e. the server's clock), rather than from the build machine's
+        // clock, which can be skewed relative to the server. If the server has no notifications at all, getLatestNotificationDate() falls back to the local
+        // time. The dates are still equal to each other in that case, and VerifyNotifications filters by project version, so an early start is harmless.
         Date systemStartDate = blackDuckServices.notificationService.getLatestNotificationDate();
+        Date userStartDate = systemStartDate;
 
         return new BinaryScanData(currentUser, userStartDate, systemStartDate, binaryScan);
     }

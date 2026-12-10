@@ -38,6 +38,7 @@ import com.blackduck.integration.blackduck.service.request.BlackDuckMultipleRequ
 import com.blackduck.integration.exception.IntegrationException;
 import com.blackduck.integration.log.IntLogger;
 import com.blackduck.integration.log.SilentIntLogger;
+import com.blackduck.integration.rest.HttpUrl;
 import com.blackduck.integration.util.NameVersion;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -163,7 +164,9 @@ public class ComprehensiveCookbookTestIT {
         setupPolicyCheck(blackDuckServices, checkPolicyData);
 
         UserView currentUser = blackDuckServices.userService.findCurrentUser();
-        // Both dates must use the same server-side clock. Using System.currentTimeMillis() for userStartDate
+        // Both dates must be the same value, taken from the server's newest notification (the server's clock). If the server has no notifications at all,
+        // getLatestNotificationDate() falls back to local time, but the dates are still equal and VerifyNotifications filters by project version.
+        // Using System.currentTimeMillis() for userStartDate
         // causes clock skew: if the build machine lags the BD server, the preceding test's BOM computed
         // notification (timing worsened by the bdio library update in 8152fdab) bleeds into this test's
         // user notification query window.
@@ -180,7 +183,8 @@ public class ComprehensiveCookbookTestIT {
             assertEquals(Result.SUCCESS, uploadOutput.getResult());
         }
 
-        VerifyNotifications.verify(currentUser, blackDuckServices.blackDuckRegistrationService, blackDuckServices.notificationService, userStartDate, systemStartDate);
+        HttpUrl projectVersionUrl = getProjectVersionUrl(blackDuckServices, checkPolicyData);
+        VerifyNotifications.verify(currentUser, blackDuckServices.blackDuckRegistrationService, blackDuckServices.notificationService, userStartDate, systemStartDate, projectVersionUrl);
 
         completePolicyCheck(blackDuckServices, checkPolicyData);
     }
@@ -201,7 +205,9 @@ public class ComprehensiveCookbookTestIT {
         setupPolicyCheck(blackDuckServices, checkPolicyData);
 
         UserView currentUser = blackDuckServices.userService.findCurrentUser();
-        // Both dates must use the same server-side clock. Using System.currentTimeMillis() for userStartDate
+        // Both dates must be the same value, taken from the server's newest notification (the server's clock). If the server has no notifications at all,
+        // getLatestNotificationDate() falls back to local time, but the dates are still equal and VerifyNotifications filters by project version.
+        // Using System.currentTimeMillis() for userStartDate
         // causes clock skew: if the build machine lags the BD server, the preceding test's BOM computed
         // notification (timing worsened by the bdio library update in 8152fdab) bleeds into this test's
         // user notification query window.
@@ -237,7 +243,8 @@ public class ComprehensiveCookbookTestIT {
             assertNotNull(scanCommandOutput.getDryRunFile());
         }
 
-        VerifyNotifications.verify(currentUser, blackDuckServices.blackDuckRegistrationService, blackDuckServices.notificationService, userStartDate, systemStartDate);
+        HttpUrl projectVersionUrl = getProjectVersionUrl(blackDuckServices, checkPolicyData);
+        VerifyNotifications.verify(currentUser, blackDuckServices.blackDuckRegistrationService, blackDuckServices.notificationService, userStartDate, systemStartDate, projectVersionUrl);
 
         completePolicyCheck(blackDuckServices, checkPolicyData);
     }
@@ -299,6 +306,12 @@ public class ComprehensiveCookbookTestIT {
         // make sure there is a policy that will be in violation
         ExternalId externalId = new ExternalIdFactory().createMavenExternalId(checkPolicyData.groupId, checkPolicyData.artifact, checkPolicyData.componentVersion);
         blackDuckServices.policyRuleService.createPolicyRuleForExternalId(blackDuckServices.componentService, externalId, checkPolicyData.policyRuleName);
+    }
+
+    private HttpUrl getProjectVersionUrl(BlackDuckServices blackDuckServices, CheckPolicyData checkPolicyData) throws IntegrationException {
+        Optional<ProjectVersionWrapper> projectVersionWrapper = blackDuckServices.projectService.getProjectVersion(checkPolicyData.projectName, checkPolicyData.projectVersionName);
+        assertTrue(projectVersionWrapper.isPresent());
+        return projectVersionWrapper.get().getProjectVersionView().getHref();
     }
 
     private void completePolicyCheck(BlackDuckServices blackDuckServices, CheckPolicyData checkPolicyData) throws IntegrationException {
